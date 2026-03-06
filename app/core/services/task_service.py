@@ -5,14 +5,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.dtos.tasks import TaskCreateDTO, TaskDTO, TaskListDTO, TaskUpdateDTO
+from app.core.exceptions import NotFoundError
 from app.core.models.task import Tag, Task, task_tags
 
 
 class TaskService:
+    """Service for task CRUD and listing. Excludes soft-deleted tasks from all reads."""
+
     def __init__(self, session: Session) -> None:
         self._session = session
 
     def create(self, dto: TaskCreateDTO) -> TaskDTO:
+        """Create a new task from the given DTO. Returns the created task DTO."""
         task = Task(
             title=dto.title,
             description=dto.description,
@@ -34,6 +38,7 @@ class TaskService:
         limit: int = 20,
         offset: int = 0,
     ) -> TaskListDTO:
+        """List non-deleted tasks with optional filters and pagination. tags_csv matches tasks that have any of the given tags."""
         q = (
             select(Task)
             .where(Task.deleted_at.is_(None))
@@ -43,31 +48,32 @@ class TaskService:
             q = q.where(Task.completed == completed)
         if priority is not None:
             q = q.where(Task.priority == priority)
-        if tags_csv:
-            tag_names = [t.strip() for t in tags_csv.split(",") if t.strip()]
-            if tag_names:
-                subq = (
-                    select(task_tags.c.task_id)
-                    .join(Tag, Tag.id == task_tags.c.tag_id)
-                    .where(Tag.name.in_(tag_names))
-                )
-                q = q.where(Task.id.in_(subq))
+        tag_names = self._parse_tag_names(tags_csv)
+        if tag_names:
+            subq = (
+                select(task_tags.c.task_id)
+                .join(Tag, Tag.id == task_tags.c.tag_id)
+                .where(Tag.name.in_(tag_names))
+            )
+            q = q.where(Task.id.in_(subq))
         count_stmt = select(func.count()).select_from(q.subquery())
         total = self._session.scalar(count_stmt) or 0
         q = q.limit(limit).offset(offset)
         rows = self._session.scalars(q).unique().all()
         return TaskListDTO(total=total, tasks=[self._task_to_dto(t) for t in rows])
 
-    def get_by_id(self, task_id: int) -> Optional[TaskDTO]:
-        task = self._session.get(Task, task_id)
-        if task is None or task.deleted_at is not None:
-            return None
+    def get_by_id(self, task_id: int) -> TaskDTO:
+        """Return the task DTO. Raises NotFoundError if the task does not exist or is soft-deleted."""
+        task = self._get_active_task(task_id)
+        if task is None:
+            raise NotFoundError("task", task_id)
         return self._task_to_dto(task)
 
-    def update(self, task_id: int, dto: TaskUpdateDTO) -> Optional[TaskDTO]:
-        task = self._session.get(Task, task_id)
-        if task is None or task.deleted_at is not None:
-            return None
+    def update(self, task_id: int, dto: TaskUpdateDTO) -> TaskDTO:
+        """Partially update a task by id; only non-None DTO fields are applied. Raises NotFoundError if the task does not exist or is soft-deleted."""
+        task = self._get_active_task(task_id)
+        if task is None:
+            raise NotFoundError("task", task_id)
         if dto.title is not None:
             task.title = dto.title
         if dto.description is not None:
@@ -80,18 +86,30 @@ class TaskService:
             task.completed = dto.completed
         if dto.tags is not None:
             task.tag_list = self._get_or_create_tags(dto.tags)
+
         task.updated_at = datetime.now(UTC)
         self._session.commit()
         self._session.refresh(task)
         return self._task_to_dto(task)
 
-    def delete(self, task_id: int) -> bool:
+    def delete(self, task_id: int) -> None:
+        """Soft-delete the task by id. Raises NotFoundError if the task does not exist or is already deleted."""
+        task = self._get_active_task(task_id)
+        if task is None:
+            raise NotFoundError("task", task_id)
+        task.deleted_at = datetime.now(UTC)
+        self._session.commit()
+
+    def _get_active_task(self, task_id: int) -> Optional[Task]:
         task = self._session.get(Task, task_id)
         if task is None or task.deleted_at is not None:
-            return False
-        task.deleted_at = datetime.utcnow()
-        self._session.commit()
-        return True
+            return None
+        return task
+
+    def _parse_tag_names(self, tags_csv: Optional[str]) -> list[str]:
+        if not tags_csv:
+            return []
+        return [t.strip() for t in tags_csv.split(",") if t.strip()]
 
     def _get_or_create_tags(self, names: list[str]) -> list[Tag]:
         if not names:
