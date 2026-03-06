@@ -39,3 +39,13 @@ uv run uvicorn app.main:app --reload
 ```bash
 uv run pytest
 ```
+
+### Run with Docker
+
+Start the API and PostgreSQL with a single command:
+
+```bash
+docker compose up --build
+```
+
+The API is available at http://localhost:8000. Docs at http://localhost:8000/docs.
