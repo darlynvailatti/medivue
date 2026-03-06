@@ -1,4 +1,5 @@
 from app.core.dtos.tasks import (
+    ListTasksRequestDTO,
     TaskCreateDTO,
     TaskListDTO,
     TaskDTO,
@@ -6,6 +7,7 @@ from app.core.dtos.tasks import (
 )
 
 __all__ = [
+    "ListTasksRequestDTO",
     "TaskCreateDTO",
     "TaskUpdateDTO",
     "TaskDTO",

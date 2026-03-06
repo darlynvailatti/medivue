@@ -36,6 +36,15 @@ class TaskDTO:
 
 
 @dataclass(frozen=True)
+class ListTasksRequestDTO:
+    completed: Optional[bool] = None
+    priority: Optional[int] = None
+    tags_csv: Optional[str] = None
+    limit: int = 20
+    offset: int = 0
+
+
+@dataclass(frozen=True)
 class TaskListDTO:
     total: int
     tasks: list[TaskDTO]

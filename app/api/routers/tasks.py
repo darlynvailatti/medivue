@@ -13,6 +13,7 @@ from app.api.schemas.tasks import (
     TaskResponse,
     TaskUpdate,
 )
+from app.core.dtos.tasks import ListTasksRequestDTO
 from app.core.services import TaskService
 
 router = APIRouter(
@@ -52,13 +53,14 @@ def list_tasks(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> TaskListResponse:
-    result = task_service.list_tasks(
+    request = ListTasksRequestDTO(
         completed=completed,
         priority=priority,
         tags_csv=tags,
         limit=limit,
         offset=offset,
     )
+    result = task_service.list_tasks(request)
     return task_list_dto_to_response(result)
 
 

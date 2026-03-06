@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.dtos.tasks import TaskCreateDTO, TaskDTO, TaskListDTO, TaskUpdateDTO
+from app.core.dtos.tasks import ListTasksRequestDTO, TaskCreateDTO, TaskDTO, TaskListDTO, TaskUpdateDTO
 from app.core.exceptions import NotFoundError
 from app.core.models.task import Tag, Task, task_tags
 
@@ -30,25 +30,18 @@ class TaskService:
         self._session.refresh(task)
         return self._task_to_dto(task)
 
-    def list_tasks(
-        self,
-        completed: Optional[bool] = None,
-        priority: Optional[int] = None,
-        tags_csv: Optional[str] = None,
-        limit: int = 20,
-        offset: int = 0,
-    ) -> TaskListDTO:
+    def list_tasks(self, request: ListTasksRequestDTO) -> TaskListDTO:
         """List non-deleted tasks with optional filters and pagination. tags_csv matches tasks that have any of the given tags."""
         q = (
             select(Task)
             .where(Task.deleted_at.is_(None))
             .order_by(Task.created_at.desc())
         )
-        if completed is not None:
-            q = q.where(Task.completed == completed)
-        if priority is not None:
-            q = q.where(Task.priority == priority)
-        tag_names = self._parse_tag_names(tags_csv)
+        if request.completed is not None:
+            q = q.where(Task.completed == request.completed)
+        if request.priority is not None:
+            q = q.where(Task.priority == request.priority)
+        tag_names = self._parse_tag_names(request.tags_csv)
         if tag_names:
             subq = (
                 select(task_tags.c.task_id)
@@ -58,7 +51,7 @@ class TaskService:
             q = q.where(Task.id.in_(subq))
         count_stmt = select(func.count()).select_from(q.subquery())
         total = self._session.scalar(count_stmt) or 0
-        q = q.limit(limit).offset(offset)
+        q = q.limit(request.limit).offset(request.offset)
         rows = self._session.scalars(q).unique().all()
         return TaskListDTO(total=total, tasks=[self._task_to_dto(t) for t in rows])
 
