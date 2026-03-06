@@ -91,7 +91,7 @@ Set `DATABASE_URL` in `.env` for local runs.
 uv run pytest
 ```
 
-Tests live under `tests/api/` (HTTP) and `tests/core/` (service layer).
+The API test suite uses **pytest** and **httpx** (async client with ASGITransport) to call the FastAPI app. Tests live under `tests/api/` (HTTP) and `tests/core/` (service layer).
 
 ---
 

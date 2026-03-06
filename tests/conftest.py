@@ -1,8 +1,10 @@
 import os
 from datetime import date, timedelta
-from typing import Generator
+from typing import AsyncGenerator
+
 import pytest
-from fastapi.testclient import TestClient
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///file:medivue_test?mode=memory&cache=shared")
@@ -19,11 +21,12 @@ def _clear_tables():
         conn.commit()
 
 
-@pytest.fixture
-def client() -> Generator[TestClient, None, None]:
+@pytest_asyncio.fixture
+async def client() -> AsyncGenerator[AsyncClient, None]:
     Base.metadata.create_all(bind=engine)
     _clear_tables()
-    with TestClient(app) as c:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
 
 
