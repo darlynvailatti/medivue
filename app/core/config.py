@@ -9,3 +9,4 @@ class Settings(BaseSettings):
     )
 
     database_url: str = "postgresql://postgres:postgres@localhost:5432/medivue"
+    log_level: str = "INFO"

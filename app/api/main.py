@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -17,11 +18,20 @@ from app.core.models import Base
 
 settings = Settings()
 
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    datefmt="%Y-%m-%dT%H:%M:%S",
+)
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.debug("Creating database tables")
     Base.metadata.create_all(bind=engine)
     yield
+    logger.debug("Lifespan shutdown")
 
 
 app = FastAPI(

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import get_task_service
@@ -10,6 +12,8 @@ from app.api.schemas.tasks import (
 )
 from app.core.dtos.tasks import ListTasksRequestDTO
 from app.core.services import TaskService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/tasks",
@@ -29,8 +33,10 @@ def create_task(
     payload: TaskCreate,
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
+    logger.debug("create_task title=%s", payload.title)
     dto = TaskMapper.create_to_dto(payload)
     result = task_service.create(dto)
+    logger.debug("create_task created id=%s", result.id)
     return TaskMapper.dto_to_response(result)
 
 
@@ -48,6 +54,10 @@ def list_tasks(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> TaskListResponse:
+    logger.debug(
+        "list_tasks completed=%s priority=%s tags=%s limit=%s offset=%s",
+        completed, priority, tags, limit, offset,
+    )
     request = ListTasksRequestDTO(
         completed=completed,
         priority=priority,
@@ -56,6 +66,7 @@ def list_tasks(
         offset=offset,
     )
     result = task_service.list_tasks(request)
+    logger.debug("list_tasks total=%s", result.total)
     return TaskMapper.list_dto_to_response(result)
 
 
@@ -70,6 +81,7 @@ def get_task(
     task_id: int,
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
+    logger.debug("get_task task_id=%s", task_id)
     result = task_service.get_by_id(task_id)
     return TaskMapper.dto_to_response(result)
 
@@ -86,6 +98,7 @@ def update_task(
     payload: TaskUpdate,
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
+    logger.debug("update_task task_id=%s", task_id)
     dto = TaskMapper.update_to_dto(payload)
     result = task_service.update(task_id, dto)
     return TaskMapper.dto_to_response(result)
@@ -102,4 +115,5 @@ def delete_task(
     task_id: int,
     task_service: TaskService = Depends(get_task_service),
 ) -> None:
+    logger.debug("delete_task task_id=%s", task_id)
     task_service.delete(task_id)

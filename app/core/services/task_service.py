@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from typing import Optional
 
@@ -8,6 +9,8 @@ from app.core.dtos.tasks import ListTasksRequestDTO, TaskCreateDTO, TaskDTO, Tas
 from app.core.exceptions import NotFoundError
 from app.core.models.task import Tag, Task, task_tags
 
+logger = logging.getLogger(__name__)
+
 
 class TaskService:
     """Service for task CRUD and listing. Excludes soft-deleted tasks from all reads."""
@@ -17,6 +20,7 @@ class TaskService:
 
     def create(self, dto: TaskCreateDTO) -> TaskDTO:
         """Create a new task from the given DTO. Returns the created task DTO."""
+        logger.debug("create title=%s priority=%s", dto.title, dto.priority)
         task = Task(
             title=dto.title,
             description=dto.description,
@@ -28,10 +32,16 @@ class TaskService:
         self._session.add(task)
         self._session.commit()
         self._session.refresh(task)
-        return self._task_to_dto(task)
+        result = self._task_to_dto(task)
+        logger.debug("create created id=%s", result.id)
+        return result
 
     def list_tasks(self, request: ListTasksRequestDTO) -> TaskListDTO:
         """List non-deleted tasks with optional filters and pagination. tags_csv matches tasks that have any of the given tags."""
+        logger.debug(
+            "list_tasks completed=%s priority=%s limit=%s offset=%s",
+            request.completed, request.priority, request.limit, request.offset,
+        )
         q = (
             select(Task)
             .where(Task.deleted_at.is_(None))
@@ -53,10 +63,12 @@ class TaskService:
         total = self._session.scalar(count_stmt) or 0
         q = q.limit(request.limit).offset(request.offset)
         rows = self._session.scalars(q).unique().all()
+        logger.debug("list_tasks total=%s returned=%s", total, len(rows))
         return TaskListDTO(total=total, tasks=[self._task_to_dto(t) for t in rows])
 
     def get_by_id(self, task_id: int) -> TaskDTO:
         """Return the task DTO. Raises NotFoundError if the task does not exist or is soft-deleted."""
+        logger.debug("get_by_id task_id=%s", task_id)
         task = self._get_active_task(task_id)
         if task is None:
             raise NotFoundError("task", task_id)
@@ -64,6 +76,7 @@ class TaskService:
 
     def update(self, task_id: int, dto: TaskUpdateDTO) -> TaskDTO:
         """Partially update a task by id; only non-None DTO fields are applied. Raises NotFoundError if the task does not exist or is soft-deleted."""
+        logger.debug("update task_id=%s", task_id)
         task = self._get_active_task(task_id)
         if task is None:
             raise NotFoundError("task", task_id)
@@ -87,6 +100,7 @@ class TaskService:
 
     def delete(self, task_id: int) -> None:
         """Soft-delete the task by id. Raises NotFoundError if the task does not exist or is already deleted."""
+        logger.debug("delete task_id=%s", task_id)
         task = self._get_active_task(task_id)
         if task is None:
             raise NotFoundError("task", task_id)
