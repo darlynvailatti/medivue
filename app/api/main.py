@@ -2,11 +2,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 
-from app.api.exceptions import exception_handler
+from app.api.exceptions import (
+    http_exception_handler,
+    not_found_exception_handler,
+    validation_exception_handler,
+)
 from app.api.routers import tasks
 from app.core.config import Settings
 from app.core.database import engine
+from app.core.exceptions import NotFoundError
 from app.core.models import Base
 
 settings = Settings()
@@ -28,7 +34,9 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-app.add_exception_handler(RequestValidationError, exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(NotFoundError, not_found_exception_handler)
 app.include_router(tasks.router)
 
 

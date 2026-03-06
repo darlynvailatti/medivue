@@ -1,3 +1,11 @@
-from app.api.exceptions.handler import exception_handler
+from app.api.exceptions.handler import (
+    http_exception_handler,
+    not_found_exception_handler,
+    validation_exception_handler,
+)
 
-__all__ = ["exception_handler"]
+__all__ = [
+    "http_exception_handler",
+    "not_found_exception_handler",
+    "validation_exception_handler",
+]
