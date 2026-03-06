@@ -103,6 +103,96 @@ class TestUpdateTaskValidation:
         assert "due_date" in response.json()["details"]
 
 
+class TestPatchPartialUpdate:
+    def test_patch_only_completed_updates_only_that_field(self, client, valid_task_payload):
+        create = client.post("/tasks", json=valid_task_payload)
+        assert create.status_code == 201
+        task_id = create.json()["id"]
+        patch = client.patch(f"/tasks/{task_id}", json={"completed": True})
+        assert patch.status_code == 200
+        get_resp = client.get(f"/tasks/{task_id}")
+        assert get_resp.status_code == 200
+        data = get_resp.json()
+        assert data["completed"] is True
+        assert data["title"] == valid_task_payload["title"]
+        assert data["description"] == valid_task_payload["description"]
+        assert data["priority"] == valid_task_payload["priority"]
+        assert data["due_date"] == valid_task_payload["due_date"]
+        assert data["tags"] == valid_task_payload["tags"]
+
+    def test_patch_only_priority_leaves_other_fields_unchanged(self, client, valid_task_payload):
+        create = client.post("/tasks", json=valid_task_payload)
+        assert create.status_code == 201
+        task_id = create.json()["id"]
+        patch = client.patch(f"/tasks/{task_id}", json={"priority": 1})
+        assert patch.status_code == 200
+        get_resp = client.get(f"/tasks/{task_id}")
+        assert get_resp.status_code == 200
+        data = get_resp.json()
+        assert data["priority"] == 1
+        assert data["title"] == valid_task_payload["title"]
+        assert data["completed"] is False
+        assert data["tags"] == valid_task_payload["tags"]
+
+
+class TestListTasksFilterLogic:
+    def test_priority_filter_returns_only_matching_tasks(self, client, valid_task_payload):
+        client.post("/tasks", json={**valid_task_payload, "title": "Low", "priority": 1})
+        r3 = client.post("/tasks", json={**valid_task_payload, "title": "Mid", "priority": 3})
+        client.post("/tasks", json={**valid_task_payload, "title": "High", "priority": 5})
+        response = client.get("/tasks", params={"priority": 3})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 1
+        assert len(data["tasks"]) == 1
+        assert data["tasks"][0]["priority"] == 3
+        assert data["tasks"][0]["title"] == "Mid"
+        assert data["tasks"][0]["id"] == r3.json()["id"]
+
+    def test_priority_filter_with_no_match_returns_empty(self, client, valid_task_payload):
+        client.post("/tasks", json={**valid_task_payload, "title": "Only 3", "priority": 3})
+        response = client.get("/tasks", params={"priority": 5})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 0
+        assert data["tasks"] == []
+
+    def test_no_filter_returns_all_tasks(self, client, valid_task_payload):
+        client.post("/tasks", json={**valid_task_payload, "title": "A", "priority": 1})
+        client.post("/tasks", json={**valid_task_payload, "title": "B", "priority": 5})
+        response = client.get("/tasks")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+        assert len(data["tasks"]) == 2
+        titles = {t["title"] for t in data["tasks"]}
+        assert titles == {"A", "B"}
+
+    def test_tags_filter_returns_tasks_with_any_tag(self, client, valid_task_payload):
+        r1 = client.post("/tasks", json={**valid_task_payload, "title": "Work only", "tags": ["work"]})
+        r2 = client.post("/tasks", json={**valid_task_payload, "title": "Urgent only", "tags": ["urgent"]})
+        r3 = client.post("/tasks", json={**valid_task_payload, "title": "Both", "tags": ["work", "urgent"]})
+        response = client.get("/tasks", params={"tags": "work"})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 2
+        ids = {t["id"] for t in data["tasks"]}
+        assert ids == {r1.json()["id"], r3.json()["id"]}
+        response2 = client.get("/tasks", params={"tags": "work,urgent"})
+        assert response2.status_code == 200
+        data2 = response2.json()
+        assert data2["total"] == 3
+        assert {t["id"] for t in data2["tasks"]} == {r1.json()["id"], r2.json()["id"], r3.json()["id"]}
+
+    def test_tags_filter_with_no_match_returns_empty(self, client, valid_task_payload):
+        client.post("/tasks", json={**valid_task_payload, "title": "Other", "tags": ["other"]})
+        response = client.get("/tasks", params={"tags": "work"})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["total"] == 0
+        assert data["tasks"] == []
+
+
 class TestListTasksQueryValidation:
     def test_priority_below_range_returns_422(self, client):
         response = client.get("/tasks", params={"priority": 0})
