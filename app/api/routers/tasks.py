@@ -1,12 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import get_task_service
-from app.api.mappers.tasks import (
-    task_create_to_dto,
-    task_list_dto_to_response,
-    task_dto_to_response,
-    task_update_to_dto,
-)
+from app.api.mappers.tasks import TaskMapper
 from app.api.schemas.tasks import (
     TaskCreate,
     TaskListResponse,
@@ -34,9 +29,9 @@ def create_task(
     payload: TaskCreate,
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
-    dto = task_create_to_dto(payload)
+    dto = TaskMapper.create_to_dto(payload)
     result = task_service.create(dto)
-    return task_dto_to_response(result)
+    return TaskMapper.dto_to_response(result)
 
 
 @router.get(
@@ -61,7 +56,7 @@ def list_tasks(
         offset=offset,
     )
     result = task_service.list_tasks(request)
-    return task_list_dto_to_response(result)
+    return TaskMapper.list_dto_to_response(result)
 
 
 @router.get(
@@ -76,7 +71,7 @@ def get_task(
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
     result = task_service.get_by_id(task_id)
-    return task_dto_to_response(result)
+    return TaskMapper.dto_to_response(result)
 
 
 @router.patch(
@@ -91,9 +86,9 @@ def update_task(
     payload: TaskUpdate,
     task_service: TaskService = Depends(get_task_service),
 ) -> TaskResponse:
-    dto = task_update_to_dto(payload)
+    dto = TaskMapper.update_to_dto(payload)
     result = task_service.update(task_id, dto)
-    return task_dto_to_response(result)
+    return TaskMapper.dto_to_response(result)
 
 
 @router.delete(
