@@ -1,14 +1,21 @@
+import os
 from datetime import date, timedelta
-
+from typing import Generator
 import pytest
 from fastapi.testclient import TestClient
 
+os.environ.setdefault("DATABASE_URL", "sqlite:///file:medivue_test?mode=memory&cache=shared")
+
 from app.api.main import app
+from app.core.database import engine
+from app.core.models import Base
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client() -> Generator[TestClient, None, None]:
+    Base.metadata.create_all(bind=engine)
+    with TestClient(app) as c:
+        yield c
 
 
 @pytest.fixture

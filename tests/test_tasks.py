@@ -1,7 +1,11 @@
 class TestCreateTaskValidation:
     def test_valid_payload_passes_validation(self, client, valid_task_payload):
         response = client.post("/tasks", json=valid_task_payload)
-        assert response.status_code == 501
+        assert response.status_code == 201
+        data = response.json()
+        assert data["title"] == valid_task_payload["title"]
+        assert "id" in data
+        assert data["tags"] == valid_task_payload["tags"]
 
     def test_missing_title_returns_422(self, client, valid_task_payload):
         payload = {k: v for k, v in valid_task_payload.items() if k != "title"}
@@ -62,7 +66,7 @@ class TestCreateTaskValidation:
                 "/tasks",
                 json={**valid_task_payload, "priority": priority},
             )
-            assert response.status_code == 501, f"priority={priority} should pass validation"
+            assert response.status_code == 201, f"priority={priority} should pass validation"
 
 
 class TestValidationErrorShape:
