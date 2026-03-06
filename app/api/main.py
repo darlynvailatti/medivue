@@ -20,9 +20,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="MediVue Task Management API",
-    description="Task Management API with filtering, tagging, and deadlines",
+    description="REST API for managing tasks with filtering, tagging, and deadlines. Use the endpoints below to create, list, get, update, and soft-delete tasks.",
     version="0.1.0",
     lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 app.add_exception_handler(RequestValidationError, exception_handler)

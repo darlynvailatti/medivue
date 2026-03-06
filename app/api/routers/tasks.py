@@ -15,10 +15,20 @@ from app.api.schemas.tasks import (
 )
 from app.core.services import TaskService
 
-router = APIRouter(prefix="/tasks", tags=["tasks"])
+router = APIRouter(
+    prefix="/tasks",
+    tags=["tasks"],
+    responses={422: {"description": "Validation error (invalid body or query params)"}},
+)
 
 
-@router.post("", response_model=TaskResponse, status_code=201)
+@router.post(
+    "",
+    response_model=TaskResponse,
+    status_code=201,
+    summary="Create a task",
+    description="Create a new task. Title is required; priority (1–5), due date (not in the past), and tags are optional.",
+)
 def create_task(
     payload: TaskCreate,
     task_service: TaskService = Depends(get_task_service),
@@ -28,7 +38,12 @@ def create_task(
     return task_dto_to_response(result)
 
 
-@router.get("", response_model=TaskListResponse)
+@router.get(
+    "",
+    response_model=TaskListResponse,
+    summary="List tasks",
+    description="List tasks with optional filters (completed, priority, tags) and pagination (limit/offset).",
+)
 def list_tasks(
     task_service: TaskService = Depends(get_task_service),
     completed: bool | None = Query(None, description="Filter by completion status"),
@@ -47,7 +62,13 @@ def list_tasks(
     return task_list_dto_to_response(result)
 
 
-@router.get("/{task_id}", response_model=TaskResponse)
+@router.get(
+    "/{task_id}",
+    response_model=TaskResponse,
+    summary="Get a task by ID",
+    description="Return a single task by ID. Returns 404 if the task does not exist or was soft-deleted.",
+    responses={404: {"description": "Task not found"}},
+)
 def get_task(
     task_id: int,
     task_service: TaskService = Depends(get_task_service),
@@ -58,7 +79,13 @@ def get_task(
     return task_dto_to_response(result)
 
 
-@router.patch("/{task_id}", response_model=TaskResponse)
+@router.patch(
+    "/{task_id}",
+    response_model=TaskResponse,
+    summary="Update a task",
+    description="Partially update a task. Only provided fields are updated. Returns 404 if the task does not exist or was soft-deleted.",
+    responses={404: {"description": "Task not found"}},
+)
 def update_task(
     task_id: int,
     payload: TaskUpdate,
@@ -71,7 +98,13 @@ def update_task(
     return task_dto_to_response(result)
 
 
-@router.delete("/{task_id}", status_code=204)
+@router.delete(
+    "/{task_id}",
+    status_code=204,
+    summary="Delete a task",
+    description="Soft-delete a task (sets deleted_at). The task is no longer returned by list or get. Returns 404 if the task does not exist or was already deleted.",
+    responses={404: {"description": "Task not found"}},
+)
 def delete_task(
     task_id: int,
     task_service: TaskService = Depends(get_task_service),

@@ -1,15 +1,17 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class TaskCreate(BaseModel):
-    title: str
-    description: Optional[str] = None
-    priority: int = 3
-    due_date: Optional[date] = None
-    tags: Optional[list[str]] = None
+    """Request body for creating a task."""
+
+    title: str = Field(..., min_length=1, max_length=200, description="Task title (required, max 200 chars)")
+    description: Optional[str] = Field(None, description="Optional task description")
+    priority: int = Field(3, ge=1, le=5, description="Priority from 1 (low) to 5 (high)")
+    due_date: Optional[date] = Field(None, description="Due date in ISO format (YYYY-MM-DD), cannot be in the past")
+    tags: Optional[list[str]] = Field(None, description="Optional list of tag names")
 
     @field_validator("title")
     @classmethod
@@ -41,12 +43,14 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    priority: Optional[int] = None
-    due_date: Optional[date] = None
-    tags: Optional[list[str]] = None
-    completed: Optional[bool] = None
+    """Request body for partial task update. Only provided fields are updated."""
+
+    title: Optional[str] = Field(None, min_length=1, max_length=200, description="Task title")
+    description: Optional[str] = Field(None, description="Task description")
+    priority: Optional[int] = Field(None, ge=1, le=5, description="Priority 1–5")
+    due_date: Optional[date] = Field(None, description="Due date (YYYY-MM-DD)")
+    tags: Optional[list[str]] = Field(None, description="Tag names (replaces existing tags)")
+    completed: Optional[bool] = Field(None, description="Completion status")
 
     @field_validator("title")
     @classmethod
@@ -80,19 +84,23 @@ class TaskUpdate(BaseModel):
 
 
 class TaskResponse(BaseModel):
-    id: int
-    title: str
-    description: Optional[str] = None
-    priority: int
-    due_date: Optional[date] = None
-    completed: bool = False
-    tags: list[str] = []
-    created_at: datetime
-    updated_at: datetime
+    """Task as returned by the API."""
+
+    id: int = Field(..., description="Unique task ID")
+    title: str = Field(..., description="Task title")
+    description: Optional[str] = Field(None, description="Task description")
+    priority: int = Field(..., description="Priority 1–5")
+    due_date: Optional[date] = Field(None, description="Due date")
+    completed: bool = Field(False, description="Whether the task is completed")
+    tags: list[str] = Field(default_factory=list, description="Tag names")
+    created_at: datetime = Field(..., description="Creation timestamp")
+    updated_at: datetime = Field(..., description="Last update timestamp")
 
     model_config = {"from_attributes": True}
 
 
 class TaskListResponse(BaseModel):
-    total: int
-    tasks: list[TaskResponse]
+    """Paginated list of tasks."""
+
+    total: int = Field(..., description="Total number of tasks matching the filter")
+    tasks: list[TaskResponse] = Field(..., description="Tasks in this page")
