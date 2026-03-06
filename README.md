@@ -1,30 +1,29 @@
 # MediVue Task Management API
 
+REST API for managing tasks with filtering, tagging, and deadlines. Built with FastAPI, PostgreSQL, and a layered architecture (api / core).
+
 ## Setup
+
+### Prerequisites
+
+- Python 3.13+ (e.g. via [pyenv](https://github.com/pyenv/pyenv) and `.python-version`)
+- [uv](https://docs.astral.sh/uv/) for dependency management
 
 ### Install uv
 
-Install [uv](https://docs.astral.sh/uv/) (macOS/Linux):
+macOS/Linux:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Or with Homebrew: `brew install uv`.
+Or: `brew install uv`.
 
 ### Install dependencies
 
-From the project root (with Python 3.13 available, e.g. via pyenv):
+From the project root:
 
 ```bash
-uv sync
-```
-
-This creates a `.venv`, resolves dependencies, and installs the project in editable mode. To only create the venv and lock file without installing:
-
-```bash
-uv venv
-uv lock
 uv sync
 ```
 
@@ -34,6 +33,10 @@ uv sync
 uv run uvicorn app.api.main:app --reload
 ```
 
+- API: http://localhost:8000  
+- **Swagger (OpenAPI) docs**: http://localhost:8000/docs  
+- ReDoc: http://localhost:8000/redoc  
+
 ### Run tests
 
 ```bash
@@ -42,10 +45,63 @@ uv run pytest
 
 ### Run with Docker
 
-Start the API and PostgreSQL with a single command:
+API and PostgreSQL in one command:
 
 ```bash
 docker compose up --build
 ```
 
-The API is available at http://localhost:8000. Docs at http://localhost:8000/docs.
+API and docs are at http://localhost:8000 and http://localhost:8000/docs. Set `DATABASE_URL` if you need a different DB (default in compose: `postgresql://postgres:postgres@postgres:5432/medivue`).
+
+---
+
+## API overview
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/tasks` | Create a task (title required; priority 1–5, due date, tags optional). |
+| `GET` | `/tasks` | List tasks with optional filters: `completed`, `priority`, `tags` (CSV), and pagination `limit`/`offset`. |
+| `GET` | `/tasks/{id}` | Get a task by ID. 404 if not found or soft-deleted. |
+| `PATCH` | `/tasks/{id}` | Partially update a task. Only provided fields are updated. |
+| `DELETE` | `/tasks/{id}` | Soft-delete a task (sets `deleted_at`). 404 if not found or already deleted. |
+
+Validation errors return `422` with body: `{"error": "Validation Failed", "details": {"field": "message"}}`.  
+The API is fully documented in **Swagger** at `/docs` (request/response schemas, query params, and examples).
+
+---
+
+## Design decisions
+
+### Tagging: join table vs JSONB/ARRAY
+
+Tags are stored in a normalised **join table** (`tags` + `task_tags`). Tasks and tags are many-to-many. This gives:
+
+- Normalised data and easy referential integrity.
+- Simple filtering (“tasks that have any of these tags”) and indexing.
+- Room to add tag metadata later without schema hacks.
+
+PostgreSQL `JSONB` or `ARRAY` would avoid joins but make “has any of these tags” queries and indexing more awkward; the join table was chosen for clarity and flexibility.
+
+### Soft delete vs hard delete
+
+**Soft delete** is used: `DELETE /tasks/{id}` sets `deleted_at` and does not remove the row. List and get ignore soft-deleted tasks. Benefits:
+
+- Recovery and audit: data can be restored or inspected.
+- No accidental permanent loss from a single delete call.
+- Simpler to add “trash” or “restore” later.
+
+Hard delete would free space and simplify backups; for this API, soft delete was preferred for safety and future features.
+
+---
+
+## Production readiness
+
+Improvements to consider before production:
+
+- **Migrations**: Replace `Base.metadata.create_all` with [Alembic](https://alembic.sqlalchemy.org/) (or similar) for versioned schema changes and safe rollbacks.
+- **Config**: Keep using env-based config (e.g. `DATABASE_URL`); add secrets management and per-environment settings as needed.
+- **Health check**: Add a `/health` (or `/ready`) endpoint for load balancers and orchestration.
+- **Logging**: Use structured logging (e.g. `structlog`) and correlation IDs for request tracing.
+- **Auth**: Add authentication (e.g. API keys, JWT) and authorisation if tasks are per-user or per-tenant.
+- **Rate limiting**: Protect the API with rate limiting (e.g. slowapi or a reverse proxy).
+- **Caching**: Optional caching for heavy list/filter queries (e.g. Redis) if read load grows.
