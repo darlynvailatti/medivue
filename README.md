@@ -9,6 +9,16 @@ REST API for managing tasks with filtering, tagging, and deadlines. Built with F
 - Python 3.13+ (e.g. via [pyenv](https://github.com/pyenv/pyenv) and `.python-version`)
 - [uv](https://docs.astral.sh/uv/) for dependency management
 
+### Environment
+
+The app reads configuration from a `.env` file in the project root. Create it from the sample:
+
+```bash
+cp .env-sample .env
+```
+
+Edit `.env` to set `DATABASE_URL`, `LOG_LEVEL`, and any other variables as needed. See `.env-sample` for the list of supported options.
+
 ### Install uv
 
 macOS/Linux:
