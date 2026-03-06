@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from app.schemas.tasks import (
+from app.api.schemas.tasks import (
     TaskCreate,
     TaskListResponse,
     TaskResponse,

@@ -31,7 +31,7 @@ uv sync
 ### Run the API
 
 ```bash
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.api.main:app --reload
 ```
 
 ### Run tests
