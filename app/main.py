@@ -1,6 +1,9 @@
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
 from app.config import Settings
+from app.exceptions import exception_handler
+from app.routers import tasks
 
 settings = Settings()
 
@@ -10,7 +13,5 @@ app = FastAPI(
     version="0.1.0",
 )
 
-
-@app.get("/")
-def root():
-    return {"message": "MediVue Task Management API"}
+app.add_exception_handler(RequestValidationError, exception_handler)
+app.include_router(tasks.router)
