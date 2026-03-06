@@ -51,6 +51,7 @@ Thumbs.db
 htmlcov/
 .tox/
 .nox/
+file:medivue_test
 
 # mypy
 .mypy_cache/
