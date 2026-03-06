@@ -2,6 +2,36 @@
 
 REST API for managing tasks with filtering, tagging, and deadlines. Built with FastAPI, PostgreSQL, and a layered architecture (api / core).
 
+## Project layout
+
+```
+medivue/
+├── app/
+│   ├── api/                    # HTTP / FastAPI layer
+│   │   ├── main.py             # App entry, lifespan, exception handlers
+│   │   ├── dependencies.py     # DI (e.g. get_task_service, DB session)
+│   │   ├── routers/            # Route modules (e.g. tasks)
+│   │   ├── schemas/            # Pydantic request/response models
+│   │   ├── mappers/             # API schemas ↔ core DTOs (e.g. TaskMapper)
+│   │   └── exceptions/          # Validation/HTTP/NotFound handlers
+│   └── core/                   # Business and persistence layer
+│       ├── config.py            # Settings (from .env)
+│       ├── database.py          # SQLAlchemy engine/session
+│       ├── dtos/                # Data transfer objects (create, update, list)
+│       ├── exceptions/          # Domain errors (e.g. NotFoundError)
+│       ├── models/              # SQLAlchemy models (Task, Tag, etc.)
+│       └── services/            # Business logic (e.g. TaskService)
+├── tests/
+│   ├── conftest.py             # Pytest fixtures (client, DB)
+│   ├── api/                    # API (HTTP) tests
+│   └── core/                   # Core / service tests
+├── .env-sample                 # Example env vars (copy to .env)
+├── run.sh                      # Run API and PostgreSQL via Docker Compose
+├── docker-compose.yml
+├── Dockerfile
+└── pyproject.toml
+```
+
 ## Setup
 
 ### Prerequisites
@@ -39,13 +69,21 @@ uv sync
 
 ### Run the API
 
+From the project root:
+
+```bash
+./run.sh
+```
+
+This starts the API and PostgreSQL via Docker Compose. API and docs: http://localhost:8000 and http://localhost:8000/docs.
+
+For local development without Docker (e.g. with a separate DB), use:
+
 ```bash
 uv run uvicorn app.api.main:app --reload
 ```
 
-- API: http://localhost:8000  
-- **Swagger (OpenAPI) docs**: http://localhost:8000/docs  
-- ReDoc: http://localhost:8000/redoc  
+Set `DATABASE_URL` in `.env` for local runs.
 
 ### Run tests
 
@@ -53,15 +91,7 @@ uv run uvicorn app.api.main:app --reload
 uv run pytest
 ```
 
-### Run with Docker
-
-API and PostgreSQL in one command:
-
-```bash
-docker compose up --build
-```
-
-API and docs are at http://localhost:8000 and http://localhost:8000/docs. Set `DATABASE_URL` if you need a different DB (default in compose: `postgresql://postgres:postgres@postgres:5432/medivue`).
+Tests live under `tests/api/` (HTTP) and `tests/core/` (service layer).
 
 ---
 
